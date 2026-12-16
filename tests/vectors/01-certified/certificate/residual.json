@@ -1,0 +1,26 @@
+[
+ {
+  "about": "C1",
+  "id": "R1",
+  "kind": "meaning",
+  "text": "C1 means what the text asserts."
+ },
+ {
+  "about": "C1|fr:testcoll/doc/0001/p01@sha:362784ddc3f92592",
+  "id": "R2",
+  "kind": "support",
+  "text": "The place carries C1."
+ },
+ {
+  "about": "C1",
+  "id": "R3",
+  "kind": "witness",
+  "text": "Independent witness."
+ },
+ {
+  "about": "statement",
+  "id": "R4",
+  "kind": "novelty",
+  "text": "The novelty statement is adequate."
+ }
+]

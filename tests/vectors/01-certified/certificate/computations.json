@@ -1,0 +1,9 @@
+[
+ {
+  "decimals": 6,
+  "expression": "(2*3+1)/7",
+  "id": "K1",
+  "kind": "arith",
+  "output": 1.0
+ }
+]

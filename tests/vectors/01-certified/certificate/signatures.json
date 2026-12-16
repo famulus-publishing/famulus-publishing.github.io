@@ -1,0 +1,50 @@
+[
+ {
+  "argument_sha": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "date": "2026-11-21",
+  "decision": "agree",
+  "item": "R1",
+  "reason": "checked at the place",
+  "referee": {
+   "name": "Erika Probe",
+   "orcid": "0000-0000-0000-0001"
+  },
+  "text_sha": "0123456789abcdef"
+ },
+ {
+  "argument_sha": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "date": "2026-11-21",
+  "decision": "agree",
+  "item": "R2",
+  "reason": "checked at the place",
+  "referee": {
+   "name": "Erika Probe",
+   "orcid": "0000-0000-0000-0001"
+  },
+  "text_sha": "0123456789abcdef"
+ },
+ {
+  "argument_sha": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "date": "2026-11-21",
+  "decision": "agree",
+  "item": "R3",
+  "reason": "checked at the place",
+  "referee": {
+   "name": "Erika Probe",
+   "orcid": "0000-0000-0000-0001"
+  },
+  "text_sha": "0123456789abcdef"
+ },
+ {
+  "argument_sha": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "date": "2026-11-21",
+  "decision": "agree",
+  "item": "R4",
+  "reason": "checked at the place",
+  "referee": {
+   "name": "Erika Probe",
+   "orcid": "0000-0000-0000-0001"
+  },
+  "text_sha": "0123456789abcdef"
+ }
+]

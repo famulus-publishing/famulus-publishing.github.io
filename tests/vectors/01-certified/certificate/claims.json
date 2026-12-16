@@ -1,0 +1,12 @@
+[
+ {
+  "explanatory": false,
+  "grounds": [
+   "fr:testcoll/doc/0001/p01@sha:362784ddc3f92592"
+  ],
+  "id": "C1",
+  "section": "sec-1",
+  "status": "grounded",
+  "text": "The particle is drawn by the moon."
+ }
+]

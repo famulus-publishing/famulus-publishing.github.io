@@ -1,0 +1,59 @@
+# Famulus Publishing — the register of the house (started 15 Dec 2026, owner request; status active, revisable).
+#
+# Owner, 15 Dec 2026: "Think about creating a new collaboration famulus-publishing, which is a brand of
+# OpenScienceTechnology GmbH as publishing house. All submitted papers should be held in that repository. Requirement
+# is also that it can be imported and worked with in ai based tools like conductor, and famulus reference as context
+# papers to be cited and counted with metis counter … with subfolders for series and publication series of their own."
+# And: Zenodo as the repository whose files a static server on GitHub loads; only certified papers are published.
+#
+# This file is read by tools/fp.py. Nothing here is a state of a paper: the certification state is computed from the
+# certificate folder by the independent checker (fc_check), never written by hand.
+
+brand: Famulus Publishing
+publisher:
+  name: OpenScienceTechnology GmbH
+  relation: "Famulus Publishing is a brand of OpenScienceTechnology GmbH."
+  impressum: https://famulus.lettre.ai/impressum/
+  privacy: https://famulus.lettre.ai/datenschutz/
+editor: Gerd Graßhoff
+licence:
+  name: CC BY-NC-ND 4.0
+  long: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International
+  url: https://creativecommons.org/licenses/by-nc-nd/4.0/
+
+# Where things live. The git repository holds every submission (sources, certificate, editions). Zenodo holds the
+# version of record of every published issue (DOI). The reading edition is the Zenodo bytes served by GitHub Pages.
+github:
+  organisation: famulus-publishing          # owner, 15 Dec 2026: "install in GitHub"
+  repository: house                         # private: every submission (owner, 16 Dec 2026: "two repositories")
+  edition_repository: famulus-publishing.github.io   # public: written by `fp export`, published issues only; Pages
+reading_edition:
+  base: https://publishing.lettre.ai        # the counted address space (METIS); owner, 15 Dec 2026
+  path: /{series}/{sub}/{number}/   # {sub}/ is left out for a series without sub-series
+zenodo:
+  api: https://zenodo.org/api
+  parent_community: opensciencepublishing
+  record_type: publication
+certificate:
+  version: FC 1.0
+  spec: https://famulus.lettre.ai/certificate/1.0/
+  checker: checker/fc_check.py              # copy of publication/famulus-certificate/checker/fc_check.py (test_checker_copy);
+                                            # independent, standard library only, run as its own process
+metis:
+  counted_on: reading_edition               # never on Zenodo (HTML there is text/plain; a PDF cannot carry a mark)
+  pixel: "met.vgwort.de/na/"
+  counter: "famulus-counter/api/hit"
+reference:
+  namespace: publishing                     # fr:publishing/<series>[/<sub>]/<number|id>
+  catalog: catalog.json
+
+# States a submission can have by an act of a person (written by tools/fp.py, never by hand):
+#   eingereicht      handed in, a fixed version in source/ (the working draft stays with the author)
+#   zurueckgezogen   withdrawn by the author
+#   abgelehnt        declined by the editor
+#   veroeffentlicht  published — written only by `fp publish`, which refuses everything the checker does not call certified
+#   vor_regel        published before 15 Dec 2026, when the rule "only certified papers are published" was given;
+#                    not certified; the owner decides: certify or withdraw
+# "certified" is not a state in this file: it is what fc_check says about the certificate folder at the moment it is asked.
+states: [eingereicht, zurueckgezogen, abgelehnt, veroeffentlicht, vor_regel]
+# owner, 15 Dec 2026: "no publication without certificate" — the six vor_regel issues are eingereicht again

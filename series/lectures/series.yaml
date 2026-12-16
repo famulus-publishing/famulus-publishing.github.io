@@ -1,0 +1,10 @@
+# Series register of Famulus Publishing, public part (written by fp export).
+slug: lectures
+title: Famulus Lectures
+description: Talks as edited reading texts, with their slides, sources and discussion.
+issn:
+  state: entwurf
+  number: null
+  register: publication/issn/register.yaml
+zenodo_community: famulus-lectures
+numbering: per series

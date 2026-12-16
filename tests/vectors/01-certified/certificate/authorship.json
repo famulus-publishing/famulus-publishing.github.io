@@ -1,0 +1,141 @@
+{
+ "author": "Max Muster",
+ "confirmed_by": "Max Muster",
+ "confirmed_on": "2026-11-21",
+ "findings": [
+  {
+   "id": "B1",
+   "rule": "Q1",
+   "status": "decided"
+  }
+ ],
+ "protocol": {
+  "author_notes": 2,
+  "hand_edits": 1,
+  "proposals_discarded": 1,
+  "proposals_inserted": 1,
+  "unseen_changes": 0,
+  "versions": [
+   {
+    "id": "f0",
+    "kind": "machine",
+    "sha256": "865ab0d317f36965e43d20d275b545a6773137adad19db1d61ecb8032f473e0b"
+   },
+   {
+    "id": "f1",
+    "kind": "author",
+    "sha256": "3f524cdc07a11d7c6220bdb049fe8dd41b27483c96cc59b581e022d547290d69"
+   }
+  ]
+ },
+ "revision": {
+  "rounds": [
+   {
+    "anchors": 12,
+    "id": "r1",
+    "inputs": [
+     {
+      "id": "Z1",
+      "kind": "pen",
+      "sha256": "8d8b2ef565f4165d5772cc2f74a38771224c5b04ef94f51709ad69965364db9c"
+     },
+     {
+      "id": "M1",
+      "kind": "dictation",
+      "sha256": "9c225a950b92172f8c2afe8b682b7b86ce8f835578b546f9b8070cba309ad314"
+     }
+    ],
+    "instructions": [
+     {
+      "anchor": "E1.2",
+      "answer": "struck",
+      "id": "A001",
+      "input": "Z1",
+      "line": 14,
+      "status": "done",
+      "text": "strike 'surely'"
+     },
+     {
+      "anchor": "E1.3",
+      "answer": "which edition?",
+      "decision": "the Leiden edition",
+      "id": "A002",
+      "input": "M1",
+      "line": 18,
+      "status": "query",
+      "text": "cite the edition"
+     }
+    ],
+    "issued_sha256": "4e85857e4993c04bf435325cc9506083c8f9a4f4e0eb050ef1c5974f97bc28dc",
+    "reading_confirmed_by": "Max Muster",
+    "reading_confirmed_on": "2026-11-20",
+    "returned": true,
+    "text_sha": "fedcba9876543210"
+   },
+   {
+    "anchors": 12,
+    "id": "r2",
+    "inputs": [],
+    "instructions": [],
+    "issued_sha256": "ec1e852a9315fd351bd67c63d1fe557bd6e757ff3076225f8ef98cd9769ed139",
+    "reading_confirmed_by": "Max Muster",
+    "reading_confirmed_on": "2026-11-21",
+    "returned": true,
+    "text_sha": "0123456789abcdef"
+   }
+  ]
+ },
+ "rules": "https://famulus.lettre.ai/certificate/1.0/regeln/",
+ "rulesets": [
+  {
+   "id": "RS1",
+   "instructions": [
+    "I1"
+   ],
+   "name": "style rules of the author",
+   "origin": "author",
+   "sha256": "4d15f0a8408034b15b01dcab17a1c51cd3f9b609900750b5a382963546c9d6e2",
+   "version": "3"
+  },
+  {
+   "id": "RS2",
+   "name": "house grammar",
+   "origin": "publisher",
+   "sha256": "e05eb8a4a255743e051d77d5e43b75e5e38073b27539b0184fbce352405a3ee1",
+   "version": "2026.11"
+  }
+ ],
+ "sections": [
+  {
+   "id": "sec-1",
+   "origin": "author",
+   "source": "S1",
+   "title": "The passage"
+  }
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "kind": "recording",
+   "note": "the author's talk",
+   "sha256": "dcf2533e462e1d579628b8446b068b9c5b96dedc983d93d6ac36e2f9f3fa4cd3"
+  },
+  {
+   "date": "2026-11-02",
+   "id": "I1",
+   "kind": "instruction",
+   "note": "rule of style",
+   "record": "session 0001",
+   "sha256": "f2fa50b4155a5e83c71196911c98fbc6c5a244886d1ec378192f129d2bf00220"
+  }
+ ],
+ "text_sha": "0123456789abcdef",
+ "theses": [
+  {
+   "id": "T1",
+   "origin": "author",
+   "source": "S1",
+   "text": "The particle is drawn by the moon."
+  }
+ ]
+}

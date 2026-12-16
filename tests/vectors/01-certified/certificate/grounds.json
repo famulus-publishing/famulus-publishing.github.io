@@ -1,0 +1,9 @@
+[
+ {
+  "address": "fr:testcoll/doc/0001/p01@sha:362784ddc3f92592",
+  "base": "fr:testcoll/doc/0001/p01",
+  "content": "grounds/001.txt",
+  "layer": "ocr",
+  "sha256": "362784ddc3f9259214760a099e918a6f41536fbdd249f3ed0256e870e8106bb9"
+ }
+]

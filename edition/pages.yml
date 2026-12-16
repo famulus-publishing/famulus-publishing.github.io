@@ -1,0 +1,79 @@
+# The reading edition of Famulus Publishing, built from Zenodo and served by GitHub Pages.
+#
+# Zenodo holds the version of record of every published issue; it serves HTML as text/plain, so no browser renders it
+# there and no VG Wort mark can count. This workflow fetches every published issue from its Zenodo record, checks each
+# file against Zenodo's md5 and the certificate's sha256, checks the METIS mark and the counter, and places the page
+# byte for byte. GitHub Pages then serves it as text/html: the browser renders it, the mark fires, METIS counts.
+# A file that does not check is not placed (fail closed); the site report names it. The edition without it is still
+# deployed, so a refused issue leaves the reading edition at this build; the run then turns red (job verdict). Only
+# when the tests themselves fail is nothing deployed: the tool is not trusted, and the previous edition stays.
+#
+# Served at https://publishing.lettre.ai (owner, 15 Dec 2026): the Pages site of the organisation famulus-publishing,
+# custom domain set in the repository's Pages settings, CNAME publishing → famulus-publishing.github.io at IONOS.
+# This workflow runs in the public repository famulus-publishing/famulus-publishing.github.io, which `fp export` writes
+# from the private house repository (owner, 16 Dec 2026: "two repositories"); it holds only published submissions.
+name: reading edition from Zenodo
+
+on:
+  push:
+    branches: [main]
+    paths: ["series/**", "house.yaml", "tools/**", "site/**", "checker/**"]
+  schedule:
+    - cron: "17 4 * * *"          # daily: a new Zenodo version shows up as "a newer version exists" on the page
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pytest
+      - name: tests (the gate, the Zenodo placement, the authorship scanner)
+        run: python -m pytest -q tests
+      - name: the repository against its rules
+        id: check
+        continue-on-error: true          # a refused issue must not keep the old edition online: build and deploy first
+        run: python tools/fp.py check
+      - name: reading edition from the Zenodo records (refused issues are left out)
+        id: site
+        continue-on-error: true
+        run: python tools/fp.py site _site
+      - name: the edition was built
+        run: test -f _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+    outputs:
+      check: ${{ steps.check.outcome }}
+      site: ${{ steps.site.outcome }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  verdict:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every published issue checked and placed
+        run: |
+          echo "check: ${{ needs.build.outputs.check }}, site: ${{ needs.build.outputs.site }}"
+          test "${{ needs.build.outputs.check }}" = success && test "${{ needs.build.outputs.site }}" = success

@@ -1,0 +1,11 @@
+# Series register of Famulus Publishing, public part (written by fp export).
+slug: expertise
+title: Famulus Expertise
+description: Single studies that reconstruct one argument or one passage of a source and ground every step in the
+  edition.
+issn:
+  state: entwurf
+  number: null
+  register: publication/issn/register.yaml
+zenodo_community: famulus-expertise
+numbering: per sub-series

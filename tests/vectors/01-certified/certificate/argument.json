@@ -1,0 +1,20 @@
+{
+ "edges": [
+  {
+   "head": "c1",
+   "id": "e1",
+   "kind": "defeasible",
+   "tail": [
+    "g1"
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "g1"
+  },
+  {
+   "id": "c1"
+  }
+ ]
+}

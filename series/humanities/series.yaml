@@ -1,0 +1,11 @@
+# Series register of Famulus Publishing, public part (written by fp export).
+slug: humanities
+title: Famulus Humanities
+description: Studies in the history of the ancient and early modern world that test a thesis of the scholarship
+  against its sources, data and recomputation, every step grounded in the edition.
+issn:
+  state: entwurf
+  number: null
+  register: publication/issn/register.yaml
+zenodo_community: famulus-humanities
+numbering: per series

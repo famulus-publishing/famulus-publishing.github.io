@@ -1,0 +1,11 @@
+# Series register of Famulus Publishing, public part (written by fp export).
+slug: platform
+title: Famulus Platform
+description: 'Documentation of the research software Famulus: what a component does, how it is built, what was measured
+  and what is not yet built.'
+issn:
+  state: entwurf
+  number: null
+  register: publication/issn/register.yaml
+zenodo_community: famulus-platform
+numbering: per series

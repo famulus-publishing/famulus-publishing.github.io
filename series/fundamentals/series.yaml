@@ -1,0 +1,11 @@
+# Series register of Famulus Publishing, public part (written by fp export).
+slug: fundamentals
+title: Famulus Fundamentals
+description: 'Basic concepts and methods: evidence and justification, proposition and meaning, geometrical and causal
+  reasoning, working with agents.'
+issn:
+  state: entwurf
+  number: null
+  register: publication/issn/register.yaml
+zenodo_community: famulus-fundamentals
+numbering: per series

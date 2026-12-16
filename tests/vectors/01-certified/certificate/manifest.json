@@ -1,0 +1,50 @@
+{
+ "certificate": "FC 1.0",
+ "editions": {
+  "page": "../index.html",
+  "print": "../issue.pdf"
+ },
+ "files": {
+  "../index.html": "d5506ff70042a37607b0e88865aed78f84fc99858f61d355b848d01fc35a7891",
+  "../issue.pdf": "0e6b603b6aa876143cf9924d4dd039266764ef9b9995aea6dd8d4461bb2aaddb",
+  "argument.json": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "assents.json": "8059a12503d6b75db4bf190cdbb93dd3ac70a784ea9d9e78ac374b42ddf363e3",
+  "authorship.json": "e4116137764bcedca30b28a9f37c6d30ec4ee87674fa82b9162c781928ddc499",
+  "claims.json": "e6cdde62a52f7055f9ddc3ec782f0f3e5e203155b5e5b7f7c2ff159b6b5ade60",
+  "computations.json": "1be29cbb2dca0f4af4302a982a993c6bcc01ade65ed786663b1fa1efe31868da",
+  "critique.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+  "declaration.json": "8226fb8008cd53bf43b813cfee4ec8f9bbcca9ad33f7cfc11a7b909e727528f9",
+  "grounds.json": "18f26cfd61605637c58b1ff14c2e85ef6749cd226face2e63e79f06b51d7a9b4",
+  "grounds/001.txt": "362784ddc3f9259214760a099e918a6f41536fbdd249f3ed0256e870e8106bb9",
+  "novelty.json": "08306131924bbae9317b76c2536192f0a95546450f1e3c47967b20398906c2cc",
+  "quotations.json": "32acd1bd3038a3fed6773e023964526ad3118b800e0170abfffa81483bef92e3",
+  "readings.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+  "release.json": "c7e1ee23d2c537d0c5828f7153ceba5c24a0b0ab12b87c5f845646cfc07fb270",
+  "residual.json": "aa94b31225ab9c6cbc1199205104e139284d167ae593ca4fe07142cf2920c9ff",
+  "signatures.json": "bb1dc4ec95ff691c827619637596248f24e6122ec65de32bf4f158faa2d3e5f7"
+ },
+ "format": "famulus-certificate/1",
+ "normalisation": "nfc-ws1",
+ "produced_by": {
+  "name": "vector-producer",
+  "version": "0"
+ },
+ "publication": {
+  "address": "fr:expertise/test/01-certified",
+  "argument_sha": "2d8ee2bd93a9d614150581667c885dd8a548df044eb884f72d987aab71cde50d",
+  "authors": [
+   {
+    "name": "Max Muster",
+    "orcid": "0000-0000-0000-0002"
+   }
+  ],
+  "date": "2026-11-21",
+  "text_sha": "0123456789abcdef",
+  "title": "Test vector",
+  "version": "1.0"
+ },
+ "series_checks": {
+  "EX3": "passed"
+ },
+ "specification": "https://famulus.lettre.ai/certificate/1.0/"
+}

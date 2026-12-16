@@ -1,0 +1,60 @@
+{
+ "confirmed_by": "Max Muster",
+ "confirmed_on": "2026-11-21",
+ "parts": [
+  {
+   "part": "text",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  },
+  {
+   "part": "preamble",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  },
+  {
+   "part": "argument",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  },
+  {
+   "part": "figures",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  },
+  {
+   "part": "computations",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  },
+  {
+   "part": "translations",
+   "systems": [
+    {
+     "name": "none",
+     "role": "none"
+    }
+   ]
+  }
+ ]
+}
