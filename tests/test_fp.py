@@ -299,7 +299,8 @@ def test_certified_publish_and_site_from_zenodo(house, tmp_path):
         got = json.loads(r.stdout)
         assert got[0] == {"url": "https://publishing.lettre.ai/platform/1/"}
         assert got[1] == {"url": "https://famulus.lettre.ai/kepler/?doc=doc&p=4&el=p02"}
-        assert "10 pages" in got[2]["gap"] and "gap" in got[3]
+        assert "10 pages" in got[2]["gap"]
+        assert got[3] == {"url": table["resolver"] + "/fr/lexicon/x?open"} if table.get("resolver") else "gap" in got[3]
 
 
 @pytest.mark.parametrize("change, kw, message", [
