@@ -61,6 +61,8 @@
       var addr = decodeURIComponent(m[1]);
       var r = route(addr, t);
       if (r.url && !r.gap) { location.replace(r.url); return; }
+      var head = document.getElementById("fr-head");
+      if (head && !r.url) head.textContent = "This fr: address does not open here";
       if (el) el.textContent = "fr:" + addr + " — " + (r.gap || "") + (r.url ? " " : "");
       if (r.url) { location.replace(r.url); }
     }).catch(function () { if (el) el.textContent = "The address table could not be read."; });
