@@ -4,6 +4,7 @@
  * up in routes.json and replaces the location with the reader of the object, as the resolver's ?open does:
  *   <collection>/<document>[/<page>[/<segment>]]  -> edition viewer (?p=, &el= for a paragraph, &fig= for a figure)
  *   publishing[/...]                              -> the house's reading edition or its catalogue entry
+ *   a namespace in `delegate`                     -> the rerouter of the site that holds it (e.g. publishing)
  *   anything else                                 -> the live resolver, when one is public; otherwise a named gap.
  * route(address, table) is pure and exported for tests (node). */
 (function (root) {
@@ -23,6 +24,8 @@
       var hit = t.publishing[key];
       if (hit) return { url: hit };
     }
+    var del = (t.delegate || {})[ns];
+    if (del) return { url: del.replace(/\/+$/, "") + "/" + a + (view ? "~" + view : "") };
     var docs = (t.documents || {})[ns];
     if (docs && parts.length >= 2) {
       var d = docs[parts[1]];
