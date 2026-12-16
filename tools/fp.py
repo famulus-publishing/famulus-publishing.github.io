@@ -555,12 +555,41 @@ def index_page(title: str, rows: list[tuple[str, str, str]], h: dict) -> str:
             '<script src="/_famulus/verify.js" defer></script></body></html>\n')
 
 
+def not_found_page(h: dict) -> str:
+    """GitHub Pages answers every unknown path with 404.html. Under /fr/ it is the static rerouter of fr: addresses
+    (site/fr-route.js with the table site/fr/routes.json, written by famulus_reference.static_routes): the browser
+    goes on to the reader of the object, as the resolver's ?open does. Elsewhere it says that the page does not exist."""
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            '<meta name="robots" content="noindex"><title>fr: address</title>'
+            '<style>body{font:17px/1.55 Georgia,serif;max-width:46rem;margin:3rem auto;padding:0 16px;color:#1b1b1b}'
+            'h1{color:#002147;font-weight:normal}a{color:#002147}</style></head><body>'
+            '<h1 id="fr-head">This page does not exist</h1><p id="fr-route">'
+            f'<a href="/">{html.escape(h["brand"])}</a></p>'
+            '<script>if(location.pathname.indexOf("/fr/")===0){document.getElementById("fr-head").textContent='
+            '"Resolving the fr: address";document.getElementById("fr-route").textContent="One moment.";}</script>'
+            '<script src="/_famulus/fr-route.js"></script></body></html>\n')
+
+
+def fr_table(out: Path, placed: list[tuple["Sub", str]], h: dict) -> int:
+    """The rerouter's table with the house's own addresses added: each placed issue's fr: address → its reading page."""
+    src = CODE / "site" / "fr" / "routes.json"
+    t = json.loads(src.read_text(encoding="utf-8")) if src.is_file() else {"format": "famulus-fr-routes/1",
+                                                                           "documents": {}, "resolver": None}
+    base = h["reading_edition"]["base"].rstrip("/")
+    t["publishing"] = {s.fr()[3:]: f"{base}/{path}/" for s, path in placed}
+    (out / "fr").mkdir(exist_ok=True)
+    (out / "fr" / "routes.json").write_text(json.dumps(t, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    shutil.copy2(CODE / "site" / "fr-route.js", out / "_famulus" / "fr-route.js")
+    (out / "404.html").write_text(not_found_page(h), encoding="utf-8")
+    return sum(len(v) for v in (t.get("documents") or {}).values())
+
+
 def cmd_site(out: Path, api: str) -> int:
     h, meta = house(), series_meta()
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    results, by_series = [], {}
+    results, by_series, placed_subs = [], {}, []
     for s in submissions():
         if s.data.get("state") != "veroeffentlicht":
             continue
@@ -571,11 +600,13 @@ def cmd_site(out: Path, api: str) -> int:
         r = place_from_zenodo(s, api, out, h)
         results.append(r)
         if r["placed"]:
+            placed_subs.append((s, r["path"]))
             by_series.setdefault(s.series, []).append(("/" + r["path"], s.data["title"], f"No. {s.data['number']}"))
     pub = out                                   # the edition is the root of publishing.lettre.ai
     (pub / "CNAME").write_text(urlparse(h["reading_edition"]["base"]).netloc + "\n", encoding="utf-8")
     (pub / "_famulus").mkdir(exist_ok=True)
     shutil.copy2(Path(__file__).resolve().parents[1] / "site" / "verify.js", pub / "_famulus" / "verify.js")
+    n_docs = fr_table(pub, placed_subs, h)
     (pub / "index.html").write_text(index_page(h["brand"], [(f"/{k}/", m["title"], "")
                                                              for k, m in meta.items()], h), encoding="utf-8")
     for k, m in meta.items():
@@ -587,7 +618,8 @@ def cmd_site(out: Path, api: str) -> int:
     placed = sum(r["placed"] for r in results)
     for r in results:
         print(("placed " if r["placed"] else "NOT    ") + r["fr"] + ("" if r["placed"] else ": " + "; ".join(r["problems"])))
-    print(f"{placed} of {len(results)} published issues placed from Zenodo into {out}")
+    print(f"{placed} of {len(results)} published issues placed from Zenodo into {out}; fr: rerouter with "
+          f"{n_docs} document addresses and {len(placed_subs)} issue addresses")
     return 0 if placed == len(results) else 1
 
 

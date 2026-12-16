@@ -285,6 +285,21 @@ def test_certified_publish_and_site_from_zenodo(house, tmp_path):
     assert s["fr_id"] == "fr:publishing/platform/1" and s["citable"] and s["certificate"] == "certified"
     assert DOI in s["citation"]
     assert [x["id"] for x in cat["submissions"]] == ["good"]
+    # the fr: rerouter: GitHub Pages answers /fr/<address> with 404.html, which loads the table and the script
+    assert "/_famulus/fr-route.js" in (out / "404.html").read_text() and (out / "_famulus/fr-route.js").is_file()
+    table = json.loads((out / "fr/routes.json").read_text())
+    assert table["publishing"] == {"publishing/platform/1": "https://publishing.lettre.ai/platform/1/"}
+    if shutil.which("node"):
+        js = ("const {route}=require(process.argv[1]);const t=JSON.parse(require('fs').readFileSync(process.argv[2]));"
+              "t.documents={kepler:{doc:['https://famulus.lettre.ai/kepler/?doc=doc',1,10]}};"
+              "console.log(JSON.stringify([route('fr:publishing/platform/1',t),route('kepler/doc/3/p02',t),"
+              "route('kepler/doc/11',t),route('lexicon/x',t)]))")
+        r = subprocess.run(["node", "-e", js, str(out / "_famulus/fr-route.js"), str(out / "fr/routes.json")],
+                           capture_output=True, text=True)
+        got = json.loads(r.stdout)
+        assert got[0] == {"url": "https://publishing.lettre.ai/platform/1/"}
+        assert got[1] == {"url": "https://famulus.lettre.ai/kepler/?doc=doc&p=4&el=p02"}
+        assert "10 pages" in got[2]["gap"] and "gap" in got[3]
 
 
 @pytest.mark.parametrize("change, kw, message", [
