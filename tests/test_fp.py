@@ -414,3 +414,29 @@ def test_the_mark_must_be_the_one_the_metis_record_assigns_to_the_address(house,
     assert "assigns no mark" in run(house, "gate", "good").stdout
     rec.write_text(json.dumps({"markers": [{"url": address, "public": mark}]}))
     assert run(house, "gate", "good").returncode == 0
+
+
+@pytest.mark.skipif(not (REPO.parents[1] / "platform/shared/famulus_publisher.py").is_file(),
+                    reason="the platform's stamp lives on the owner's machine")
+def test_stamp_puts_the_address_mark_counter_and_check_into_the_typeset_page(house, tmp_path):
+    folder = submission(house, "good", None, number=1)                     # numbered, DOI reserved
+    raw = raw_page().replace("</body>", DOI_LINE + "</body>")             # typeset with the DOI, not yet stamped
+    if "</head>" not in raw:
+        raw = raw.replace("<html>", '<html><head><meta charset="utf-8"></head>', 1)
+    (folder / "index.html").write_text(raw, encoding="utf-8")
+    h = yaml.safe_load((house / "house.yaml").read_text())
+    rec = tmp_path / "public_markers.json"
+    h["metis"]["record"] = str(rec)
+    (house / "house.yaml").write_text(yaml.safe_dump(h, allow_unicode=True))
+    address = h["reading_edition"]["base"] + "/platform/1/"
+    rec.write_text(json.dumps({"markers": []}))
+    r = run(house, "stamp", "good")
+    assert r.returncode == 1 and "assigns no mark" in r.stdout
+    rec.write_text(json.dumps({"markers": [{"url": address, "public": MARK, "domain": "vg08.met.vgwort.de",
+                                            "authors": ["Max Muster"]}]}))
+    r = run(house, "stamp", "good")
+    assert r.returncode == 0, r.stdout + r.stderr
+    page = (folder / "index.html").read_text()
+    assert f"vg08.met.vgwort.de/na/{MARK}" in page and "famulus-counter/api/hit" in page and VERIFY in page
+    assert 'content="no-referrer-when-downgrade"' in page and 'href="https://famulus.lettre.ai/impressum/"' in page
+    assert run(house, "stamp", "good").returncode == 0 and (folder / "index.html").read_text() == page   # idempotent

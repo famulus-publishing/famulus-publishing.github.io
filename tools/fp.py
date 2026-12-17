@@ -12,6 +12,8 @@
                                         Zenodo deposit API with the owner's token (Keychain zenodo-famulus-publishing):
                                         draft = draft with reserved DOI (recorded as by reserve); upload = the certified
                                         files after the gate, md5 compared; publish = Zenodo publishes, then fp publish
+    fp.py stamp <id> [--revision]       step 5 on the typeset page: publisher block with the address's METIS mark,
+                                        counter, referrer rule, absolute Impressum/privacy links, check script
     fp.py revise <id> <source-folder> [--version V]   a new version of a published issue, prepared in revision/;
                                         the published version stays on the reading edition until the new one is published
     fp.py reserve <id> --zenodo-record N --doi D [--revision]   records the DOI reserved in the Zenodo draft
@@ -494,6 +496,66 @@ def cmd_revise(argv: list[str]) -> int:
     return 0
 
 
+def cmd_stamp(key: str, rev: bool = False) -> int:
+    """Step 5, the publisher's stamp, on the typeset page (index.html in the submission folder, or `edition.page`):
+    the platform's publisher block (platform/shared/famulus_publisher.stamp: referrer rule, publisher metadata, the
+    METIS mark, the counter) with the mark the METIS record assigns to the reading address, the Impressum and privacy
+    links absolute (house.yaml), and the reader's check script. Refused without number, reserved DOI, page or mark.
+    Runs where the platform and the METIS record live (the owner's machine), before the certificate."""
+    top, s = target(key, rev)
+    h = house()
+    url = s.address(h)
+    doi = (s.data.get("zenodo") or {}).get("doi")
+    page = s.folder / ((s.data.get("edition") or {}).get("page") or "index.html")
+    if not url:
+        print(f"refused: {s.fr_id()} has no number (fp number): the mark is bound to the reading address")
+        return 1
+    if not doi:
+        print(f"refused: {s.fr_id()} has no reserved DOI (fp zenodo draft): the page must print it")
+        return 1
+    if not page.is_file():
+        print(f"refused: no typeset page {page.relative_to(ROOT)}; typeset with the DOI first")
+        return 1
+    rec = (h.get("metis") or {}).get("record")
+    f = (ROOT.parents[1] / rec) if rec else None
+    markers = {m["url"]: m for m in json.loads(f.read_text(encoding="utf-8")).get("markers") or []
+               if m.get("status", "active") == "active"} if f and f.is_file() else {}
+    marker = markers.get(url)
+    if not marker:
+        print(f"refused: the METIS record assigns no mark to {url} (metis gate, then metis assign {url} --author …)")
+        return 1
+    shared = CODE.parents[1] / "platform" / "shared"
+    if not (shared / "famulus_publisher.py").is_file():
+        print(f"refused: the platform's stamp ({shared}/famulus_publisher.py) is not on this machine")
+        return 1
+    sys.path.insert(0, str(shared))
+    import famulus_namespace as ns  # noqa: PLC0415
+    import famulus_publisher as fpub  # noqa: PLC0415
+
+    book = ns.load()
+    pub = dict((book.get("site") or {}).get("publisher") or {})
+    pub.update(impressum=h["publisher"]["impressum"], privacy=h["publisher"]["privacy"],
+               regeln=h["certificate"]["spec"].rstrip("/") + "/regeln/")
+    book = {**book, "site": {**(book.get("site") or {}), "publisher": pub}}
+    text = fpub.stamp(page.read_text(encoding="utf-8"), book, url, marker)
+    if VERIFY not in text:                          # before the publisher block, so a second stamp changes nothing
+        i = text.rfind("<!-- famulus:publisher:start -->")
+        i = i if i > text.lower().find("<body") else text.lower().rfind("</body>")
+        text = text[:i] + f'<script src="{VERIFY}" defer></script>\n' + text[i:]
+    problems = stamp(text, doi) + mark_binding(text, url)
+    page.write_text(text, encoding="utf-8")
+    top.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": top.data.get("state"),
+                                               "by": "fp stamp", "note": f"mark {marker['public'][:8]}… for {url}"})
+    save(top)
+    if problems:
+        print(f"stamped {page.relative_to(ROOT)}, but:")
+        for p_ in problems:
+            print("  -", p_)
+        return 1
+    print(f"stamped {page.relative_to(ROOT)}: mark of {url}, counter, referrer, check script, DOI {doi}; next: certificate")
+    return 0
+
+
 def cmd_gate(key: str, rev: bool = False) -> int:
     _, s = target(key, rev)
     reasons = gate(s)
@@ -805,7 +867,9 @@ def index_page(title: str, rows: list[tuple[str, str, str]], h: dict) -> str:
             f'footer{{border-top:2px solid #c8a22a;margin-top:3rem;padding-top:.6rem;font-size:13px}}</style></head><body>'
             f'<h1>{html.escape(title)}</h1><ul>{items}</ul><footer>{html.escape(h["brand"])} · '
             f'{html.escape(h["publisher"]["relation"])} · Only certified issues are published (Famulus Certificate '
-            f'{html.escape(h["certificate"]["version"])}). Version of record: Zenodo.</footer>'
+            f'{html.escape(h["certificate"]["version"])}). Version of record: Zenodo. · '
+            f'<a href="{html.escape(h["publisher"]["impressum"])}">Impressum</a> · '
+            f'<a href="{html.escape(h["publisher"]["privacy"])}">Datenschutz</a></footer>'
             '<script src="/_famulus/verify.js" defer></script></body></html>\n')
 
 
@@ -954,6 +1018,8 @@ def main(argv: list[str]) -> int:
     rest = [x for x in rest if x != "--revision"]
     if cmd == "number":
         return cmd_number(rest[0])
+    if cmd == "stamp":
+        return cmd_stamp(rest[0], rev)
     if cmd == "revise":
         return cmd_revise(rest)
     if cmd == "zenodo":
