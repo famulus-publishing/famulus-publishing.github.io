@@ -893,7 +893,7 @@ def cmd_context(key: str) -> int:
 # What the public edition repository holds. Everything else (submissions not published, reviews, the policy drafts,
 # the house catalogue) stays in the private house repository.
 CODE = Path(__file__).resolve().parents[1]     # the tool's own repository (code); ROOT holds the data
-PUBLIC = ["tools/fp.py", "tools/urheber.py", "checker", "site", "tests/conftest.py", "tests/test_fp.py",
+PUBLIC = ["tools/fp.py", "tools/urheber.py", "tools/importieren.py", "checker", "site", "tests/conftest.py", "tests/test_fp.py",
           "tests/test_zenodo_flow.py",
           "tests/test_browser.py", "tests/vectors", "edition"]
 # Keys of a series register that are public; plans (`planned`), holds and the house's own paths stay private.
