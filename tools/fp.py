@@ -7,7 +7,14 @@
     fp.py submit <source-folder> --series S [--sub X] --id ID [--title T] [--main FILE]
     fp.py zenodo-metadata <id>          the deposit metadata (JSON) for the Zenodo draft, with the reading address and a
                                         reserved DOI; creating the draft and uploading are the owner's steps
-    fp.py reserve <id> --zenodo-record N --doi D   records the DOI reserved in the Zenodo draft, before typesetting
+    fp.py number <id>                   the owner gives the next number in the series (fixes the reading address)
+    fp.py zenodo draft|upload|publish <id> [--revision] [--api URL]
+                                        Zenodo deposit API with the owner's token (Keychain zenodo-famulus-publishing):
+                                        draft = draft with reserved DOI (recorded as by reserve); upload = the certified
+                                        files after the gate, md5 compared; publish = Zenodo publishes, then fp publish
+    fp.py revise <id> <source-folder> [--version V]   a new version of a published issue, prepared in revision/;
+                                        the published version stays on the reading edition until the new one is published
+    fp.py reserve <id> --zenodo-record N --doi D [--revision]   records the DOI reserved in the Zenodo draft
     fp.py gate <id>                     may this submission be published? (exit 0 yes, 1 no, with the reasons)
     fp.py publish <id> [--zenodo-record N]   sets veroeffentlicht; refuses what the gate refuses
     fp.py site <out> [--api URL]        the reading edition from Zenodo: every published issue is fetched from its
@@ -34,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 from dataclasses import dataclass, field
@@ -176,6 +184,24 @@ def metis(page: str) -> list[str]:
     return out
 
 
+def mark_binding(page: str, address: str | None) -> list[str]:
+    """The mark in the page must be the one the METIS record assigns to the reading address (`metis assign`, public
+    codes in house.yaml metis.record). Checked where the record lives (the owner's machine, before `fp publish`);
+    in the public CI the file is absent and this one check is left to the publish step."""
+    rec = (house().get("metis") or {}).get("record")
+    f = (ROOT.parents[1] / rec) if rec else None
+    if not f or not f.is_file() or not address:
+        return []
+    marks = {m["url"].rstrip("/"): m["public"] for m in json.loads(f.read_text(encoding="utf-8")).get("markers") or []}
+    want = marks.get(address.rstrip("/"))
+    found = set(PIXEL.findall(page))
+    if not want:
+        return [f"the METIS record assigns no mark to {address} (metis gate, metis assign; a moved text: metis move)"]
+    if found and want not in found:
+        return [f"the mark in the page is not the one the METIS record assigns to {address}"]
+    return []
+
+
 def stamp(page: str, doi: str | None) -> list[str]:
     """What the publisher's stamp must have put into the page before certification: the counting (METIS mark,
     counter, referrer), the reader's check script and the reserved DOI."""
@@ -220,7 +246,9 @@ def gate(s: Sub) -> list[str]:
     else:
         if sha(page.read_bytes()) != man["files"].get(page_rel):
             out.append("the page is not the certified page (sha256 differs)")
-        out += stamp(page.read_text(encoding="utf-8", errors="replace"), (s.data.get("zenodo") or {}).get("doi"))
+        text = page.read_text(encoding="utf-8", errors="replace")
+        out += stamp(text, (s.data.get("zenodo") or {}).get("doi"))
+        out += mark_binding(text, s.address(house()))
     if not s.data.get("number"):
         out.append("no number in its series")
     out += authorship(s)
@@ -335,9 +363,16 @@ def catalog(published_only: bool = False) -> dict:
             "number": s.data.get("number"), "title": s.data.get("title"), "authors": s.data.get("authors"),
             "language": s.data.get("language"), "version": s.data.get("version"), "state": s.data.get("state"),
             "certificate": c["state"], "citable": s.data.get("state") == "veroeffentlicht" and c["state"] == "certified",
-            "url": s.url(h), "doi": (s.data.get("zenodo") or {}).get("doi"),
+            "url": s.url(h), "address": s.address(h) if s.data.get("number") else None,
+            "page": (s.data.get("edition") or {}).get("page"),
+            "doi": (s.data.get("zenodo") or {}).get("doi"),
             "zenodo_record": (s.data.get("zenodo") or {}).get("record"),
             "citation": citation(s, h, meta),
+            "versions": [{"version": v.get("version"), "doi": (v.get("zenodo") or {}).get("doi")}
+                         for v in s.data.get("versions") or []],
+            "revision": ({"version": s.data["revision"].get("version"),
+                          "doi": (s.data["revision"].get("zenodo") or {}).get("doi")}
+                         if s.data.get("revision") and not published_only else None),
             "text": str(main.relative_to(ROOT)) if main.is_file() else None,
             "folder": str(s.folder.relative_to(ROOT))})
     return out
@@ -385,8 +420,82 @@ def cmd_submit(argv: list[str]) -> int:
     return 0
 
 
-def cmd_gate(key: str) -> int:
+def revision(s: Sub) -> Sub | None:
+    """The new version of a published issue while it is prepared (folder revision/, key `revision`): number, address,
+    series and authors are the issue's; version, source, certificate and Zenodo draft are its own. The published
+    version stays on the reading edition until the revision is certified and published (`fp publish --revision`)."""
+    r = s.data.get("revision")
+    if not r:
+        return None
+    d = {k: v for k, v in s.data.items() if k not in ("revision", "versions")}
+    d.update(r)
+    d["state"] = r.get("state", "eingereicht")
+    return Sub(s.folder / "revision", d, s.series, s.sub)
+
+
+def target(key: str, rev: bool) -> tuple[Sub, Sub]:
     s = find(key)
+    if not rev:
+        return s, s
+    r = revision(s)
+    if r is None:
+        raise SystemExit(f"refused: {s.fr_id()} has no revision in work (fp revise)")
+    return s, r
+
+
+def cmd_number(key: str) -> int:
+    """The owner gives the submission its number in its series (or sub-series): the next free one. The number fixes
+    the reading address, to which the METIS mark is bound, so it comes before the mark, the DOI and the typesetting."""
+    s = find(key)
+    if s.data.get("number"):
+        print(f"refused: {s.fr_id()} already has number {s.data['number']}")
+        return 1
+    if s.data.get("state") in ("zurueckgezogen", "abgelehnt"):
+        print(f"refused: {s.fr_id()} is {s.data['state']}")
+        return 1
+    per_sub = series_meta()[s.series].get("numbering") == "per sub-series"
+    taken = [x.data["number"] for x in submissions() if x.series == s.series and x.data.get("number")
+             and (not per_sub or x.sub == s.sub)]
+    s.data["number"] = max(taken, default=0) + 1
+    s.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": s.data.get("state"),
+                                             "by": "fp number", "note": f"number {s.data['number']}"})
+    save(s)
+    print(f"{s.fr_id()}: number {s.data['number']}, reading address {s.address(house())}")
+    return 0
+
+
+def cmd_revise(argv: list[str]) -> int:
+    """A new version of a published issue: its source goes to revision/; nothing of the published version changes."""
+    import importieren  # noqa: PLC0415
+
+    s = find(argv[0])
+    src = Path(argv[1]).resolve()
+    opt = {argv[i].lstrip("-"): argv[i + 1] for i in range(2, len(argv) - 1, 2)}
+    if not s.published:
+        print(f"refused: {s.fr_id()} is not published; a submission in work is changed by submitting it again")
+        return 1
+    if s.data.get("revision"):
+        print(f"refused: {s.fr_id()} has a revision in work already (version {s.data['revision']['version']})")
+        return 1
+    old = str(s.data.get("version") or "1.0")
+    major, _, minor = old.partition(".")
+    version = opt.get("version") or f"{major}.{int(minor or 0) + 1}"
+    main = src / opt["main"] if "main" in opt else next(iter(sorted(src.glob("*.qmd")) + sorted(src.glob("*.fam"))))
+    snap = importieren.snapshot(src, main, s.folder / "revision" / "source", False)
+    today = dt.date.today().isoformat()
+    s.data["revision"] = {"version": version, "state": "eingereicht",
+                          "source": {"origin": str(main), "main": main.relative_to(src).as_posix(),
+                                     "files": snap["files"], "omitted": snap["omitted"]},
+                          "certificate": {"folder": "certificate/"}, "zenodo": {"record": None, "doi": None}}
+    s.data.setdefault("history", []).append({"date": today, "state": s.data["state"], "by": "fp revise",
+                                             "note": f"version {version} in work (from {src}); {old} stays published"})
+    save(s)
+    print(f"{s.fr()}: version {version} in work in {s.folder / 'revision'}; next: fp zenodo draft {s.id} --revision")
+    return 0
+
+
+def cmd_gate(key: str, rev: bool = False) -> int:
+    _, s = target(key, rev)
     reasons = gate(s)
     if reasons:
         print(f"{s.fr_id()}: may NOT be published")
@@ -397,26 +506,30 @@ def cmd_gate(key: str) -> int:
     return 0
 
 
-def cmd_reserve(key: str, record: str, doi: str) -> int:
+def cmd_reserve(key: str, record: str, doi: str, rev: bool = False) -> int:
     """Record the DOI reserved in the Zenodo draft (prereserve_doi). Comes before typesetting: the page and the PDF
     print the DOI, and the certificate binds them byte for byte."""
-    s = find(key)
+    top, s = target(key, rev)
     if not s.data.get("number"):
         print(f"refused: {s.fr_id()} has no number in its series; the reading address and the mark need it first")
         return 1
     if s.data.get("state") in ("veroeffentlicht", "zurueckgezogen", "abgelehnt"):
         print(f"refused: {s.fr_id()} is {s.data['state']}")
         return 1
-    s.data["zenodo"] = {"record": int(record), "doi": doi}
-    s.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": s.data.get("state"),
-                                             "by": "fp reserve", "note": f"DOI {doi} reserved in Zenodo draft {record}"})
-    save(s)
+    if rev:
+        top.data["revision"]["zenodo"] = {"record": int(record), "doi": doi}
+    else:
+        top.data["zenodo"] = {"record": int(record), "doi": doi}
+    top.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": top.data.get("state"),
+                                               "by": "fp reserve", "note": f"DOI {doi} reserved in Zenodo draft {record}"
+                                               + (f" (version {s.data['version']})" if rev else "")})
+    save(top)
     print(f"reserved {doi} for {s.fr_id()} (Zenodo draft {record}); typeset and stamp with it, then certify")
     return 0
 
 
-def cmd_publish(key: str, record: str | None) -> int:
-    s = find(key)
+def cmd_publish(key: str, record: str | None, rev: bool = False) -> int:
+    top, s = target(key, rev)
     reasons = gate(s)
     z = s.data.get("zenodo") or {}
     if record and z.get("record") and int(record) != int(z["record"]):
@@ -427,6 +540,8 @@ def cmd_publish(key: str, record: str | None) -> int:
             print("  -", r)
         return 1
     c = certificate(s)
+    if rev:
+        return promote(top, c)
     s.data["state"] = "veroeffentlicht"
     s.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": "veroeffentlicht",
                                              "by": "fp publish", "note": f"certified (manifest {c['manifest_sha'][:12]}), "
@@ -434,6 +549,145 @@ def cmd_publish(key: str, record: str | None) -> int:
     save(s)
     print(f"published {s.fr()} — Zenodo {z['record']}; the reading edition follows from `fp site`")
     return 0
+
+
+def promote(s: Sub, c: dict) -> int:
+    """The certified revision becomes the published version: the previous one moves to versions/<version>/ (its
+    Zenodo record stays the version of record of that version), the reading address now serves the new one."""
+    old = str(s.data.get("version"))
+    vdir = s.folder / "versions" / old
+    vdir.mkdir(parents=True, exist_ok=False)
+    for p in sorted(s.folder.iterdir()):
+        if p.name not in ("submission.yaml", "versions", "revision"):
+            shutil.move(str(p), str(vdir / p.name))
+    for p in sorted((s.folder / "revision").iterdir()):
+        shutil.move(str(p), str(s.folder / p.name))
+    (s.folder / "revision").rmdir()
+    rv = s.data.pop("revision")
+    s.data.setdefault("versions", []).append({"version": old, "zenodo": s.data.get("zenodo"),
+                                              "folder": f"versions/{old}/"})
+    s.data.update(version=rv["version"], zenodo=rv["zenodo"], source=rv["source"],
+                  certificate=rv.get("certificate") or {"folder": "certificate/"})
+    s.data.setdefault("history", []).append({"date": dt.date.today().isoformat(), "state": "veroeffentlicht",
+                                             "by": "fp publish --revision",
+                                             "note": f"version {rv['version']} certified (manifest {c['manifest_sha'][:12]}), "
+                                                     f"Zenodo record {rv['zenodo']['record']}, {rv['zenodo']['doi']}; "
+                                                     f"version {old} kept in versions/{old}/"})
+    save(s)
+    print(f"published version {rv['version']} of {s.fr()} — Zenodo {rv['zenodo']['record']}; {old} in versions/{old}/")
+    return 0
+
+
+# ── Zenodo (deposit API; the token is the owner's, in the Keychain) ─────────────────────────────────────────────────
+
+KEYCHAIN = "zenodo-famulus-publishing"
+
+
+def zenodo_token() -> str:
+    t = os.environ.get("ZENODO_TOKEN")
+    if t:
+        return t.strip()
+    try:                                            # macOS Keychain; elsewhere (CI) only ZENODO_TOKEN
+        p = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN, "-w"], capture_output=True, text=True)
+    except OSError:
+        p = None
+    if p is not None and p.returncode == 0 and p.stdout.strip():
+        return p.stdout.strip()
+    raise SystemExit("no Zenodo token. The owner creates one (zenodo.org → Applications → Personal access tokens, "
+                     f"scopes deposit:write and deposit:actions) and keeps it in the Keychain: security "
+                     f"add-generic-password -s {KEYCHAIN} -a famulus-publishing -w")
+
+
+def zapi(method: str, url: str, token: str, body=None, ctype: str = "application/json"):
+    data = json.dumps(body).encode() if isinstance(body, (dict, list)) else body
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {token}", "Content-Type": ctype, "Accept": "application/json",
+        "User-Agent": "famulus-publishing/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Zenodo refused {method} {url}: {e.code} {e.read()[:400]!r}") from e
+    return json.loads(raw) if raw.strip() else {}
+
+
+def _zip(folder: Path) -> bytes:
+    import io  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(folder).as_posix())
+    return buf.getvalue()
+
+
+def deposit_files(s: Sub) -> dict[str, bytes]:
+    """The files of the record (zenodo_metadata `files`): the certified page and PDF, the manifest on its own, the
+    certificate folder and the fixed source, each as the certificate binds it."""
+    man = manifest(s)
+    cert = s.folder / (s.data.get("certificate") or {}).get("folder", "certificate/")
+    out = {"index.html": (cert / man["editions"]["page"]).resolve().read_bytes()}
+    if (man.get("editions") or {}).get("print") and (cert / man["editions"]["print"]).resolve().is_file():
+        out["issue.pdf"] = (cert / man["editions"]["print"]).resolve().read_bytes()
+    out["manifest.json"] = (cert / "manifest.json").read_bytes()
+    out["certificate.zip"] = _zip(cert)
+    out["source.zip"] = _zip(s.folder / "source")
+    return out
+
+
+def cmd_zenodo(action: str, key: str, api: str, rev: bool) -> int:
+    """draft: a Zenodo draft with a reserved DOI (a new version of the published record for --revision), recorded as
+    by `fp reserve`. upload: the certified files into the draft (gate first; md5 compared). publish: Zenodo publishes
+    the draft, then `fp publish`. Each step is the owner's act; the token is his."""
+    top, s = target(key, rev)
+    token = zenodo_token()
+    api = api.rstrip("/")
+    z = s.data.get("zenodo") or {}
+    if action == "draft":
+        if z.get("record"):
+            print(f"refused: {s.fr_id()} has the Zenodo draft {z['record']} already")
+            return 1
+        meta = zenodo_metadata(s)["metadata"]
+        if rev:
+            prev = (top.data.get("zenodo") or {}).get("record")
+            nv = zapi("POST", f"{api}/deposit/depositions/{prev}/actions/newversion", token)
+            d = zapi("GET", nv["links"]["latest_draft"], token)
+            for f in d.get("files") or []:                # the new version starts empty: only the new files go in
+                zapi("DELETE", f["links"]["self"], token)
+            d = zapi("PUT", f"{api}/deposit/depositions/{d['id']}", token, {"metadata": meta})
+        else:
+            d = zapi("POST", f"{api}/deposit/depositions", token, {"metadata": meta})
+        doi = ((d.get("metadata") or {}).get("prereserve_doi") or {}).get("doi")
+        if not doi:
+            raise SystemExit(f"Zenodo draft {d.get('id')} has no reserved DOI; nothing recorded")
+        return cmd_reserve(key, str(d["id"]), doi, rev)
+    reasons = gate(s)
+    if reasons:
+        print(f"refused: {s.fr_id()} may not go to Zenodo")
+        for r in reasons:
+            print("  -", r)
+        return 1
+    d = zapi("GET", f"{api}/deposit/depositions/{z['record']}", token)
+    if action == "upload":
+        have = {f.get("filename"): f.get("checksum") for f in d.get("files") or []}
+        for name, data in deposit_files(s).items():
+            md5 = hashlib.md5(data).hexdigest()  # noqa: S324 (Zenodo's own checksum)
+            if have.get(name) == md5:
+                continue
+            r = zapi("PUT", f"{d['links']['bucket']}/{name}", token, data, "application/octet-stream")
+            if str(r.get("checksum", "")).removeprefix("md5:") != md5:
+                raise SystemExit(f"{name}: Zenodo's checksum differs from the file sent")
+            print(f"uploaded {name} ({len(data)} bytes, md5 {md5})")
+        return 0
+    if action == "publish":
+        r = zapi("POST", f"{api}/deposit/depositions/{z['record']}/actions/publish", token)
+        if r.get("doi") != z.get("doi"):
+            raise SystemExit(f"Zenodo published DOI {r.get('doi')}, not the reserved {z.get('doi')}: stop, see the record")
+        return cmd_publish(key, str(z["record"]), rev)
+    print(f"unknown action {action!r}: draft, upload or publish")
+    return 2
 
 
 def zenodo_metadata(s: Sub) -> dict:
@@ -640,6 +894,7 @@ def cmd_context(key: str) -> int:
 # the house catalogue) stays in the private house repository.
 CODE = Path(__file__).resolve().parents[1]     # the tool's own repository (code); ROOT holds the data
 PUBLIC = ["tools/fp.py", "tools/urheber.py", "checker", "site", "tests/conftest.py", "tests/test_fp.py",
+          "tests/test_zenodo_flow.py",
           "tests/test_browser.py", "tests/vectors", "edition"]
 # Keys of a series register that are public; plans (`planned`), holds and the house's own paths stay private.
 SERIES_PUBLIC = ["slug", "title", "description", "issn", "zenodo_community", "numbering", "series"]
@@ -695,13 +950,22 @@ def main(argv: list[str]) -> int:
         return cmd_catalog()
     if cmd == "submit":
         return cmd_submit(rest)
+    rev = "--revision" in rest
+    rest = [x for x in rest if x != "--revision"]
+    if cmd == "number":
+        return cmd_number(rest[0])
+    if cmd == "revise":
+        return cmd_revise(rest)
+    if cmd == "zenodo":
+        api = rest[rest.index("--api") + 1] if "--api" in rest else house()["zenodo"]["api"]
+        return cmd_zenodo(rest[0], rest[1], api, rev)
     if cmd == "gate":
-        return cmd_gate(rest[0])
+        return cmd_gate(rest[0], rev)
     if cmd in ("publish", "reserve"):
         opt = {rest[i].lstrip("-"): rest[i + 1] for i in range(1, len(rest) - 1, 2)}
         if cmd == "reserve":
-            return cmd_reserve(rest[0], opt["zenodo-record"], opt["doi"])
-        return cmd_publish(rest[0], opt.get("zenodo-record"))
+            return cmd_reserve(rest[0], opt["zenodo-record"], opt["doi"], rev)
+        return cmd_publish(rest[0], opt.get("zenodo-record"), rev)
     if cmd == "zenodo-metadata":
         print(json.dumps(zenodo_metadata(find(rest[0])), ensure_ascii=False, indent=1))
         return 0

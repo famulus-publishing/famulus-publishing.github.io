@@ -395,3 +395,22 @@ def test_checker_copy_is_the_checker():
     if not original.is_file():
         pytest.skip("the original checker is not on this machine (GitHub runner)")
     assert (REPO / "checker/fc_check.py").read_bytes() == original.read_bytes()
+
+
+def test_the_mark_must_be_the_one_the_metis_record_assigns_to_the_address(house, tmp_path):
+    """17 Dec 2026: the stamp's mark is bound to the reading address in the METIS record (public codes)."""
+    import re as _re
+    folder = submission(house, "good", certified_page())
+    mark = _re.search(r"met\.vgwort\.de/na/([0-9a-f]{32})", (folder / "index.html").read_text()).group(1)
+    rec = tmp_path / "public_markers.json"
+    h = yaml.safe_load((house / "house.yaml").read_text())
+    h["metis"]["record"] = str(rec)
+    (house / "house.yaml").write_text(yaml.safe_dump(h, allow_unicode=True))
+    address = h["reading_edition"]["base"] + "/platform/1/"
+    rec.write_text(json.dumps({"markers": [{"url": address, "public": "0" * 32}]}))
+    r = run(house, "gate", "good")
+    assert r.returncode == 1 and "not the one the METIS record assigns" in r.stdout
+    rec.write_text(json.dumps({"markers": []}))
+    assert "assigns no mark" in run(house, "gate", "good").stdout
+    rec.write_text(json.dumps({"markers": [{"url": address, "public": mark}]}))
+    assert run(house, "gate", "good").returncode == 0

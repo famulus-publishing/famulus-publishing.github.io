@@ -43,6 +43,7 @@ metis:
   counted_on: reading_edition               # never on Zenodo (HTML there is text/plain; a PDF cannot carry a mark)
   pixel: "met.vgwort.de/na/"
   counter: "famulus-counter/api/hit"
+  record: privat/privatkanzlei/data/metis/public_markers.json   # below ~/ai-mac-studio; public codes only (metis assign)
 reference:
   namespace: publishing                     # fr:publishing/<series>[/<sub>]/<number|id>
   catalog: catalog.json
